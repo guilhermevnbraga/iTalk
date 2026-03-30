@@ -12,21 +12,32 @@ export default async function Page({ params }: { params: { name: string } }) {
     }
 
     const { name } = params;
+    const token = session.user.token;
 
     const fetchUsername = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/user/email/${session?.user?.email}`
+        `${process.env.NEXT_PUBLIC_DB_URL}/user/email/${session?.user?.email}`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
     );
 
     let username = "";
     const usernameData = await fetchUsername.json();
-    if (fetchUsername.status === 400) {
+    if (fetchUsername.status === 400 || fetchUsername.status === 401) {
         console.log(usernameData);
     } else {
         username = usernameData.user.username;
     }
 
     const fetchUser = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/user/username/${name}`
+        `${process.env.NEXT_PUBLIC_DB_URL}/user/username/${name}`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
     );
 
     let profilePicture = "";

@@ -23,6 +23,8 @@ model User {
   messagesReceived Message[] @relation("MessageReceiver")
   friends        Friend[] @relation("UserFriends")
   friendOf       Friend[] @relation("FriendOf")
+  likes          Like[]
+  comments       Comment[]
 }
 
 model Post {
@@ -33,9 +35,11 @@ model Post {
   locale    String?
   mood      String?
   date      BigInt?
-  user      User?        @relation(fields: [userId], references: [id])
-  attachments Attachment[]
-  postPictures PostPicture[]
+  user          User?        @relation(fields: [userId], references: [id])
+  attachments   Attachment[]
+  postPictures  PostPicture[]
+  likes         Like[]
+  comments      Comment[]
 }
 
 model Attachment {
@@ -71,4 +75,22 @@ model PostPicture {
   postId    String? @db.VarChar(36)
   picture   Bytes?
   post      Post? @relation(fields: [postId], references: [id])
+}
+
+model Like {
+  userId Int
+  postId String @db.VarChar(36)
+  user   User   @relation(fields: [userId], references: [id])
+  post   Post   @relation(fields: [postId], references: [id])
+  @@id([userId, postId])
+}
+
+model Comment {
+  id      String @id @default(uuid()) @db.VarChar(36)
+  userId  Int
+  postId  String @db.VarChar(36)
+  content String
+  date    BigInt
+  user    User   @relation(fields: [userId], references: [id])
+  post    Post   @relation(fields: [postId], references: [id])
 }

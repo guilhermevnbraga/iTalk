@@ -6,22 +6,13 @@ import { UserIcon } from "@heroicons/react/24/solid";
 import Link from "next/link";
 import Posts from "../home/posts";
 import Image from "next/image";
+import { useSession } from "next-auth/react";
+
+import { User } from "@/types";
 
 interface HeaderProps {
     user: User;
     acessUser: string | null | undefined;
-}
-
-interface User {
-    id: Number;
-    name: string;
-    username: string;
-    email: string;
-    password: string;
-    profilePicture: string;
-    banner: string;
-    status: Number;
-    about?: string;
 }
 
 interface Data {
@@ -30,6 +21,7 @@ interface Data {
 }
 
 export default function Option({ user, acessUser }: HeaderProps) {
+    const { data: session } = useSession();
     const [option, setOption] = useState<number>(0);
     const [data, setData] = useState<Data>({});
     const [content, setContent] = useState<string>("");
@@ -63,8 +55,14 @@ export default function Option({ user, acessUser }: HeaderProps) {
     }, []);
 
     const fetchFriends = async () => {
+        if (!session?.user?.token) return;
         const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/friend/list/${user.email}`
+            `${process.env.NEXT_PUBLIC_DB_URL}/friend/list/${user.email}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${session.user.token}`,
+                },
+            }
         );
 
         const data = await response.json();
@@ -74,13 +72,15 @@ export default function Option({ user, acessUser }: HeaderProps) {
         setData(data);
     };
 
-    const handleAboutSubmit = async () => {
+    const handleAboutSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
         const response = await fetch(
             `${process.env.NEXT_PUBLIC_DB_URL}/user/about`,
             {
                 method: "PATCH",
                 headers: {
                     "Content-Type": "application/json",
+                    Authorization: `Bearer ${session?.user?.token}`,
                 },
                 body: JSON.stringify({ email: user.email, about: content }),
             }
@@ -123,6 +123,9 @@ export default function Option({ user, acessUser }: HeaderProps) {
             `${process.env.NEXT_PUBLIC_DB_URL}/user/profile`,
             {
                 method: "PATCH",
+                headers: {
+                    Authorization: `Bearer ${session?.user?.token}`,
+                },
                 body: formData,
             }
         );

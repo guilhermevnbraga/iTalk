@@ -3,7 +3,7 @@ import { createFriend, getFriends, deleteFriend, hasFriend } from "../controller
 
 const friendRouter = express.Router();
 
-friendRouter.get("/list/:email", getFriends);
+friendRouter.get("/list", getFriends);
 friendRouter.get("/hasFriend", hasFriend);
 friendRouter.post("/create", createFriend);
 friendRouter.delete("/delete", deleteFriend);

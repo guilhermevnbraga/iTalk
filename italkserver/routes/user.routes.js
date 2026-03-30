@@ -10,6 +10,7 @@ import {
     updateAbout,
     updateProfile,
 } from "../controllers/userController.js";
+import authMiddleware from "../middleware/auth.js";
 
 const userRouter = express.Router();
 
@@ -23,9 +24,10 @@ userRouter.get("/search/:search", searchUsers);
 userRouter.post("/register", register);
 userRouter.post("/login", login);
 userRouter.post("/logout", logout);
-userRouter.patch("/about", updateAbout);
+userRouter.patch("/about", authMiddleware, updateAbout);
 userRouter.patch(
     "/profile",
+    authMiddleware,
     upload.fields([
         { name: "profilePicture", maxCount: 1 },
         { name: "banner", maxCount: 1 },

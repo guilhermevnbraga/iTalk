@@ -1,6 +1,6 @@
 import express from "express";
 import multer from "multer";
-import { createPost, getUserPost } from "../controllers/postController.js";
+import { createPost, getUserPost, toggleLike, addComment, getComments } from "../controllers/postController.js";
 
 const postRouter = express.Router();
 
@@ -17,5 +17,9 @@ postRouter.post(
     ]),
     createPost
 );
+
+postRouter.post("/like", toggleLike);
+postRouter.post("/comment", addComment);
+postRouter.get("/comments/:postId", getComments);
 
 export default postRouter;

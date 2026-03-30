@@ -9,6 +9,7 @@ import {
 } from "@heroicons/react/24/solid";
 import { FaceSmileIcon } from "@heroicons/react/24/outline";
 import Image from "next/image";
+import { useSession } from "next-auth/react";
 
 interface PostProps {
     email: string;
@@ -17,6 +18,7 @@ interface PostProps {
 }
 
 export default function Post({ email, profile, name }: PostProps) {
+    const { data: session } = useSession();
     const [mapVisibility, setMapVisibility] = useState(false);
     const [moodVisibility, setMoodVisibility] = useState(false);
     const [content, setContent] = useState("");
@@ -120,6 +122,9 @@ export default function Post({ email, profile, name }: PostProps) {
                 `${process.env.NEXT_PUBLIC_DB_URL}/post/create`,
                 {
                     method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${session?.user?.token}`,
+                    },
                     body: formData,
                 }
             );

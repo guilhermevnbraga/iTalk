@@ -5,27 +5,9 @@ import { UserIcon, PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import Image from "next/image";
 
-interface User {
-    id: Number;
-    name: string;
-    username: string;
-    email: string;
-    password: string;
-    profilePicture: string;
-    banner: string;
-    status: Number;
-    about?: string;
-}
-
-interface Message {
-    id: Number;
-    senderId: Number;
-    receiverId: Number;
-    content: string;
-    attachment: string;
-    reaction: string;
-    date: string;
-}
+import { User, Message } from "@/types";
+import { useSession } from "next-auth/react";
+import { io, Socket } from "socket.io-client";
 
 export default function Chat({
     username,
@@ -34,31 +16,29 @@ export default function Chat({
     username: string;
     email: string;
 }) {
+    const { data: session } = useSession();
     const [userName, setUsername] = useState("");
-    const [friend, setFriend] = useState<User>({
-        id: 0,
-        name: "",
-        username: "",
-        email: "",
-        password: "",
-        profilePicture: "",
-        banner: "",
-        status: 0,
-    });
+    const [friend, setFriend] = useState<User | null>(null);
     const [message, setMessage] = useState("");
     const [messages, setMessages] = useState<Message[]>([]);
-    const [messageCount, setMessageCount] = useState(0);
     const [disableSend, setDisableSend] = useState(true);
     const messageRef = useRef<HTMLInputElement>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const socketRef = useRef<Socket | null>(null);
 
     const fetchFriend = async () => {
+        if (!session?.user?.token) return;
         const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/user/username/${username}`
+            `${process.env.NEXT_PUBLIC_DB_URL}/user/username/${username}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${session.user.token}`,
+                },
+            }
         );
 
         const data = await response.json();
-        if (response.status === 400) {
+        if (response.status === 400 || response.status === 401) {
             console.log(data);
         } else {
             setFriend(data.user);
@@ -66,12 +46,18 @@ export default function Chat({
     };
 
     const fetchUser = async () => {
+        if (!session?.user?.token) return;
         const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/user/email/${email}`
+            `${process.env.NEXT_PUBLIC_DB_URL}/user/email/${email}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${session.user.token}`,
+                },
+            }
         );
 
         const data = await response.json();
-        if (response.status === 400) {
+        if (response.status === 400 || response.status === 401) {
             console.log(data);
         } else {
             setUsername(data.user.username);
@@ -79,12 +65,18 @@ export default function Chat({
     };
 
     const fetchMessages = async () => {
+        if (!session?.user?.token || !userName) return;
         const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/message/chat?senderName=${userName}&receiverName=${username}`
+            `${process.env.NEXT_PUBLIC_DB_URL}/message/chat?receiverName=${username}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${session.user.token}`,
+                },
+            }
         );
 
         const data = await response.json();
-        if (response.status === 400) {
+        if (response.status === 400 || response.status === 401) {
             console.log(data);
         } else {
             setMessages(data.messages);
@@ -96,57 +88,82 @@ export default function Chat({
     };
 
     useEffect(() => {
-        if (messages.length > messageCount) {
-            scrollToBottom();
-            setMessageCount(messages.length);
-        }
+        scrollToBottom();
     }, [messages]);
 
     useEffect(() => {
-        fetchUser();
-        fetchFriend();
-    }, []);
+        if (session?.user?.token) {
+            fetchUser();
+            fetchFriend();
+        }
+    }, [session]);
+
+    // Socket.io initialization
+    useEffect(() => {
+        if (!session?.user?.token || !friend?.id) return;
+
+        const socket = io(process.env.NEXT_PUBLIC_DB_URL as string, {
+            auth: { token: session.user.token },
+        });
+        socketRef.current = socket;
+
+        socket.on("new_message", (newMessage: Message) => {
+            // Se a mensagem for do amigo atual, adicionamos ao chat
+            if (newMessage.senderId === friend.id) {
+                setMessages((prev) => [...prev, newMessage]);
+            }
+        });
+
+        return () => {
+            socket.disconnect();
+        };
+    }, [session, friend?.id]);
 
     useEffect(() => {
-        fetchMessages();
-    }, [userName]);
-
-    useEffect(() => {
-        if (userName === "") return;
-
-        fetchMessages();
-    }, [Date.now()]);
+        if (userName !== "" && session?.user?.token) {
+            fetchMessages();
+        }
+    }, [userName, session]);
 
     const handleSendMessage = async () => {
-        setDisableSend(true);
-
+        if (!session?.user?.token) return;
+        
+        const currentMessageContent = message;
+        setMessage("");
         if (messageRef.current) {
             messageRef.current.value = "";
         }
+        setDisableSend(true);
+
         const response = await fetch(
             `${process.env.NEXT_PUBLIC_DB_URL}/message/send`,
             {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
+                    Authorization: `Bearer ${session.user.token}`,
                 },
                 body: JSON.stringify({
-                    senderName: userName,
                     receiverName: username,
-                    content: message,
+                    content: currentMessageContent,
                 }),
             }
         );
 
         const data = await response.json();
-        if (response.status === 400) {
-            console.log(data);
+        if (response.status === 200) {
+            // Adicionamos nossa própria mensagem localmente para feedback instantâneo
+            const myMessage: Message = {
+                id: Date.now(), // ID temporário
+                senderId: session.user.id,
+                receiverId: friend?.id || 0,
+                content: currentMessageContent,
+                date: Date.now().toString(),
+            };
+            setMessages((prev) => [...prev, myMessage]);
         } else {
             console.log(data);
         }
-
-        fetchMessages();
-        setMessage("");
     };
 
     return (
@@ -176,7 +193,7 @@ export default function Chat({
                     <div
                         key={idx}
                         className={`flex ${
-                            message.senderId === friend.id &&
+                            friend && message.senderId === friend.id &&
                             message.receiverId !== friend.id
                                 ? "justify-start"
                                 : "justify-end"
@@ -184,7 +201,7 @@ export default function Chat({
                     >
                         <div
                             className={`flex items-center p-2 m-3 shadow-[1px_1px_0_0_rgba(200,200,200,0.5)] bg-white rounded-2xl max-w-[69%] ${
-                                message.senderId === friend.id &&
+                                friend && message.senderId === friend.id &&
                                 message.receiverId !== friend.id
                                     ? "rounded-bl-none"
                                     : "rounded-br-none"
@@ -195,7 +212,7 @@ export default function Chat({
                             </p>
                             <p className="flex text-end text-xs h-full items-end">
                                 {new Date(
-                                    parseInt(message.date)
+                                    parseInt(message.date || "0")
                                 ).toLocaleTimeString([], {
                                     hour: "2-digit",
                                     minute: "2-digit",

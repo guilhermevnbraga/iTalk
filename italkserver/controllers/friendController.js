@@ -1,9 +1,9 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../lib/prisma.js";
 
 export async function hasFriend(req, res) {
     try {
-        const { userEmail, friendEmail } = req.query;
+        const { friendEmail } = req.query;
+        const userEmail = req.userEmail;
 
         const user = await prisma.user.findUnique({
             where: { email: userEmail },
@@ -11,6 +11,8 @@ export async function hasFriend(req, res) {
         const friend = await prisma.user.findUnique({
             where: { email: friendEmail },
         });
+
+        if (!user || !friend) return res.status(404).json({ error: "User or Friend not found" });
 
         const friendship = await prisma.friend.findFirst({
             where: { userId: user.id, friendId: friend.id },
@@ -24,7 +26,8 @@ export async function hasFriend(req, res) {
 
 export async function createFriend(req, res) {
     try {
-        const { userEmail, friendEmail } = req.body;
+        const { friendEmail } = req.body;
+        const userEmail = req.userEmail;
 
         const user = await prisma.user.findUnique({
             where: { email: userEmail },
@@ -32,6 +35,8 @@ export async function createFriend(req, res) {
         const friend = await prisma.user.findUnique({
             where: { email: friendEmail },
         });
+
+        if (!user || !friend) return res.status(404).json({ error: "User or Friend not found" });
 
         await prisma.friend.create({
             data: {
@@ -48,9 +53,11 @@ export async function createFriend(req, res) {
 
 export async function getFriends(req, res) {
     try {
-        const { email } = req.params;
+        const userEmail = req.userEmail;
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        const user = await prisma.user.findUnique({ where: { email: userEmail } });
+        if (!user) return res.status(404).json({ error: "User not found" });
+
         const friends = await prisma.friend.findMany({
             where: { userId: user.id },
             include: { friend: true },
@@ -77,19 +84,19 @@ export async function getFriends(req, res) {
 
 export async function deleteFriend(req, res) {
     try {
-        const { username, acessUsername } = req.query;
+        const { username } = req.query;
+        const userId = req.userId;
 
-        const user = await prisma.user.findUnique({
-            where: { username: acessUsername },
-        });
         const friend = await prisma.user.findUnique({
             where: { username: username },
         });
 
+        if (!friend) return res.status(404).json({ error: "Friend not found" });
+
         await prisma.friend.delete({
             where: {
                 userId_friendId: {
-                    userId: user.id,
+                    userId: userId,
                     friendId: friend.id,
                 },
             },

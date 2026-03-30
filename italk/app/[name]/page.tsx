@@ -17,25 +17,42 @@ export default async function Page({
     }
 
     const { name } = params;
+    const token = session.user.token;
 
     const fetchUser = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/user/username/${name}`
+        `${process.env.NEXT_PUBLIC_DB_URL}/user/username/${name}`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
     );
 
     const userData = await fetchUser.json();
-    if (fetchUser.status === 400) {
+    if (fetchUser.status === 400 || fetchUser.status === 401 || !userData.user) {
         console.log(userData);
+        redirect("/home");
     } else {
         user = userData.user;
     }
 
     const hasFriend = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/friend/hasFriend?userEmail=${session?.user?.email}&friendEmail=${user.email}`
+        `${process.env.NEXT_PUBLIC_DB_URL}/friend/hasFriend?friendEmail=${user.email}`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
     );
 
     let acessUsername = "";
     const fetchAcessUsername = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/user/email/${session?.user?.email}`
+        `${process.env.NEXT_PUBLIC_DB_URL}/user/email/${session?.user?.email}`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
     );
 
     const acessUsernameData = await fetchAcessUsername.json();

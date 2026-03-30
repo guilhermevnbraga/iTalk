@@ -1,3 +1,5 @@
+-- OBSOLETE/LEGACY: This file was used for MySQL. 
+-- The project now uses PostgreSQL with Prisma ORM (see prisma/schema.prisma).
 CREATE TABLE user (
   id int NOT NULL AUTO_INCREMENT,
   name varchar(60) NOT NULL,

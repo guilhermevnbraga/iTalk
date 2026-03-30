@@ -6,24 +6,9 @@ import { UserIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import Image from "next/image";
 
-interface User {
-    id: Number;
-    name: string;
-    username: string;
-    email: string;
-    password: string;
-    profilePicture: string;
-    banner: string;
-    status: Number;
-    about?: string;
-}
-
-interface Message {
-    id: number;
-    content: string;
-    senderName: string;
-    receiverName: string;
-}
+import { User, Message } from "@/types";
+import { useSession } from "next-auth/react";
+import { io } from "socket.io-client";
 
 export default function Chats({
     email,
@@ -33,70 +18,77 @@ export default function Chats({
     username: string;
 }) {
     const [friends, setFriends] = useState<User[]>([]);
+    const { data: session } = useSession();
     const [search, setSearch] = useState("");
     const [lastMessages, setLastMessages] = useState<Message[]>([]);
 
     const fetchFriends = async () => {
-        const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/friend/list/${email}`
-        );
-
-        const friendData = await response.json();
-        setFriends(friendData.friends);
-
-        friendData.friends.forEach(async (friend: User) => {
+        if (!session?.user?.token) return;
+        try {
             const response = await fetch(
-                `${process.env.NEXT_PUBLIC_DB_URL}/message/last?senderName=${username}&receiverName=${friend.username}`
+                `${process.env.NEXT_PUBLIC_DB_URL}/friend/list`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${session.user.token}`,
+                    },
+                }
             );
 
-            const data = await response.json();
-
-            if (data.lastMessage && data.lastMessage.id) {
-                setLastMessages((lastMessages) => {
-                    if (lastMessages.length < friendData.friends.length) {
-                        return [
-                            ...lastMessages,
-                            {
-                                id: data.lastMessage.id,
-                                content: data.lastMessage.content,
-                                senderName: data.lastMessage.senderName,
-                                receiverName: data.lastMessage.receiverName,
+            const friendData = await response.json();
+            if (friendData.friends) {
+                setFriends(friendData.friends);
+                
+                const messagePromises = friendData.friends.map(async (friend: User) => {
+                    const msgResponse = await fetch(
+                        `${process.env.NEXT_PUBLIC_DB_URL}/message/last?receiverName=${friend.username}`,
+                        {
+                            headers: {
+                                Authorization: `Bearer ${session.user.token}`,
                             },
-                        ];
-                    } else {
-                        return lastMessages.map((message) => {
-                            if (
-                                message.receiverName ===
-                                data.lastMessage.receiverName
-                            ) {
-                                return {
-                                    id: data.lastMessage.id,
-                                    content: data.lastMessage.content,
-                                    senderName: data.lastMessage.senderName,
-                                    receiverName: data.lastMessage.receiverName,
-                                };
-                            } else {
-                                return message;
-                            }
-                        });
-                    }
+                        }
+                    );
+                    const msgData = await msgResponse.json();
+                    return msgData.lastMessage;
                 });
-            }
 
-            if (response.status === 400) {
-                console.log("Last Message Error");
-                console.log(response);
+                const fetchedMessages = await Promise.all(messagePromises);
+                setLastMessages(fetchedMessages.filter(m => m !== null));
             }
-        });
+        } catch (err) {
+            console.error("Error fetching friends or messages:", err);
+        }
     };
 
     useEffect(() => {
+        fetchFriends();
+    }, [session]);
+
+    useEffect(() => {
+        if (!session?.user?.token) return;
+
+        const socket = io(process.env.NEXT_PUBLIC_DB_URL as string, {
+            auth: { token: session.user.token },
+        });
+
+        socket.on("new_message", (newMessage: Message) => {
+            setLastMessages((prev) => {
+                const filtered = prev.filter(m => 
+                    !(m.senderId === newMessage.senderId && m.receiverId === newMessage.receiverId) &&
+                    !(m.senderId === newMessage.receiverId && m.receiverId === newMessage.senderId)
+                );
+                return [newMessage, ...filtered];
+            });
+        });
+
         const interval = setInterval(() => {
             fetchFriends();
-        }, 1000);
+        }, 60000); // Polling de backup a cada 1min
 
-        return () => clearInterval(interval);
-    }, []);
+        return () => {
+            socket.disconnect();
+            clearInterval(interval);
+        };
+    }, [session]);
 
     return (
         <aside className="w-1/4 flex flex-col items-center shadow-[-3px_3px_6px_0px_rgba(0,0,0,0.3)] min-h-full">

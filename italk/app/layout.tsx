@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { montserrat } from "./ui/fonts";
 import "./globals.css";
+import SessionProvider from "./SessionProvider";
 
 export const metadata: Metadata = {
   title: "iTalk",
@@ -14,7 +15,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={montserrat.className}>{children}</body>
+      <body className={montserrat.className}>
+        <SessionProvider>{children}</SessionProvider>
+      </body>
     </html>
   );
 }

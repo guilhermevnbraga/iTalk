@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { UserIcon } from "@heroicons/react/24/solid";
 import { useRef } from "react";
 import Image from "next/image";
+import { useSession } from "next-auth/react";
 
 interface BannerProps {
     user: User;
@@ -29,17 +30,19 @@ export default function Banner({
     acessUsername,
     acessUserEmail,
 }: BannerProps) {
+    const { data: session } = useSession();
     const router = useRouter();
     const profilePictureRef = useRef(null);
 
     const addFriend = async () => {
+        if (!session?.user?.token) return;
         await fetch(`${process.env.NEXT_PUBLIC_DB_URL}/friend/create`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
+                Authorization: `Bearer ${session.user.token}`,
             },
             body: JSON.stringify({
-                userEmail: acessUserEmail,
                 friendEmail: user.email,
             }),
         });
@@ -47,10 +50,14 @@ export default function Banner({
     };
 
     const handleRemoveFriend = async () => {
+        if (!session?.user?.token) return;
         const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/friend/delete?username=${user.username}&acessUsername=${acessUsername}`,
+            `${process.env.NEXT_PUBLIC_DB_URL}/friend/delete?username=${user.username}`,
             {
                 method: "DELETE",
+                headers: {
+                    Authorization: `Bearer ${session.user.token}`,
+                },
             }
         );
 

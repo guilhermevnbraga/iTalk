@@ -15,7 +15,12 @@ export default async function Page() {
         redirect("/");
     }
 
-    const fetchProfile = await fetch(`${process.env.NEXT_PUBLIC_DB_URL}/user/email/${session?.user?.email}`);
+    const token = session.user.token;
+    const fetchProfile = await fetch(`${process.env.NEXT_PUBLIC_DB_URL}/user/email/${session?.user?.email}`, {
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+    });
     const userData = await fetchProfile.json();
 
     return (

@@ -1,22 +1,21 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../lib/prisma.js";
 
 export async function getMessages(req, res) {
     try {
-        const { senderName, receiverName } = req.query;
+        const { receiverName } = req.query;
+        const senderId = req.userId;
 
-        const sender = await prisma.user.findUnique({
-            where: { username: senderName },
-        });
         const receiver = await prisma.user.findUnique({
             where: { username: receiverName },
         });
 
+        if (!receiver) return res.status(404).json({ error: "Receiver not found" });
+
         const messages = await prisma.message.findMany({
             where: {
                 OR: [
-                    { senderId: sender.id, receiverId: receiver.id },
-                    { senderId: receiver.id, receiverId: sender.id },
+                    { senderId: senderId, receiverId: receiver.id },
+                    { senderId: receiver.id, receiverId: senderId },
                 ],
             },
             orderBy: { date: "asc" },
@@ -37,23 +36,32 @@ export async function getMessages(req, res) {
 
 export async function sendMessage(req, res) {
     try {
-        const { senderName, receiverName, content } = req.body;
+        const { receiverName, content } = req.body;
+        const senderId = req.userId;
+        const io = req.app.get("io");
 
-        const sender = await prisma.user.findUnique({
-            where: { username: senderName },
-        });
         const receiver = await prisma.user.findUnique({
             where: { username: receiverName },
         });
 
-        await prisma.message.create({
+        if (!receiver) return res.status(404).json({ error: "Receiver not found" });
+
+        const message = await prisma.message.create({
             data: {
-                senderId: sender.id,
+                senderId: senderId,
                 receiverId: receiver.id,
                 content,
                 date: Date.now(),
             },
         });
+
+        // Enviar via Socket
+        if (io) {
+            io.to(`user:${receiver.id}`).emit("new_message", {
+                ...message,
+                date: message.date.toString(),
+            });
+        }
 
         res.status(200).json({ message: "Message sent successfully" });
     } catch (err) {
@@ -63,32 +71,37 @@ export async function sendMessage(req, res) {
 
 export async function getLastMessage(req, res) {
     try {
-        const { senderName, receiverName } = req.query;
-
-        const sender = await prisma.user.findUnique({
-            where: { username: senderName },
-        });
+        const { receiverName } = req.query;
+        const senderId = req.userId;
 
         const receiver = await prisma.user.findUnique({
             where: { username: receiverName },
         });
 
+        if (!receiver) return res.status(404).json({ error: "Receiver not found" });
+
+        const sender = await prisma.user.findUnique({ where: { id: senderId } });
+
         const lastMessage = await prisma.message.findFirst({
             where: {
                 OR: [
-                    { senderId: sender.id, receiverId: receiver.id },
-                    { senderId: receiver.id, receiverId: sender.id },
+                    { senderId: senderId, receiverId: receiver.id },
+                    { senderId: receiver.id, receiverId: senderId },
                 ],
             },
             orderBy: { date: "desc" },
             take: 1,
         });
 
-        if (lastMessage && typeof lastMessage.date === "bigint") {
+        if (!lastMessage) {
+            return res.status(200).json({ lastMessage: null });
+        }
+
+        if (typeof lastMessage.date === "bigint") {
             lastMessage.date = lastMessage.date.toString();
         }
 
-        if (lastMessage.senderId === sender.id) {
+        if (lastMessage.senderId === senderId) {
             lastMessage.senderName = "You";
             lastMessage.receiverName = receiver.name;
         } else {

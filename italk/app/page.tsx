@@ -21,7 +21,7 @@ export default function Page() {
                         w-full max-w-xs sm:max-w-sm md:max-w-md lg:w-1/3"
                         href="/account/login"
                     >
-                        <button>Connect now</button>
+                        Connect now
                     </Link>
                 </section>
                 <aside className="hidden landscape:flex justify-center lg:w-1/2">

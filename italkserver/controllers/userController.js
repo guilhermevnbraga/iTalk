@@ -1,7 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import prisma from "../lib/prisma.js";
 import bcrypt from "bcrypt";
-
-const prisma = new PrismaClient();
+import { generateToken } from "../lib/auth.js";
 
 export async function register(req, res) {
     const { userName, email, password } = req.body;
@@ -13,24 +12,36 @@ export async function register(req, res) {
         let newUserName = userName.replace(/\s+/g, "").toLowerCase();
 
         const userNameExists = await prisma.user.findMany({
-            where: { username: { contains: newUserName } },
+            where: { username: { startsWith: newUserName } },
         });
 
         if (userNameExists.length > 0) {
-            newUserName = `${newUserName}${userNameExists.length + 1}`;
+            // Find the highest suffix number and increment
+            let maxSuffix = 0;
+            userNameExists.forEach((u) => {
+                const suffix = u.username.replace(newUserName, "");
+                const num = parseInt(suffix);
+                if (!isNaN(num) && num > maxSuffix) maxSuffix = num;
+            });
+            newUserName = `${newUserName}${maxSuffix + 1}`;
         }
 
-        await prisma.user.create({
+        const user = await prisma.user.create({
             data: {
                 name: userName,
                 username: newUserName,
                 email,
                 password: hashedPassword,
-                status: false,
+                status: true,
             },
         });
 
-        res.status(200).json({ message: "User registered successfully" });
+        const token = generateToken(user);
+        res.status(201).json({ 
+            message: "User registered successfully", 
+            user, 
+            token 
+        });
     } catch (err) {
         let result = "Error when entering user: " + err;
         if (err.code === "P2002") {
@@ -59,9 +70,12 @@ export async function login(req, res) {
                 data: { status: true },
             });
 
+            const { password: _, ...safeUser } = user;
+            const token = generateToken(user);
             res.status(200).json({
                 message: "User logged in successfully",
-                user,
+                user: safeUser,
+                token
             });
         } else {
             res.status(400).json({ error: "Invalid credentials" });
@@ -92,6 +106,8 @@ export async function getUserByEmail(req, res) {
 
         const user = await prisma.user.findUnique({ where: { email } });
 
+        if (!user) return res.status(404).json({ error: "User not found" });
+
         if (user.profilePicture)
             user.profilePicture = Buffer.from(user.profilePicture).toString(
                 "base64"
@@ -99,7 +115,8 @@ export async function getUserByEmail(req, res) {
         if (user.banner)
             user.banner = Buffer.from(user.banner).toString("base64");
 
-        res.status(200).json({ user });
+        const { password: _, ...safeUser } = user;
+        res.status(200).json({ user: safeUser });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
@@ -111,6 +128,8 @@ export async function getUserByUserName(req, res) {
 
         const user = await prisma.user.findUnique({ where: { username } });
 
+        if (!user) return res.status(404).json({ error: "User not found" });
+
         if (user.profilePicture)
             user.profilePicture = Buffer.from(user.profilePicture).toString(
                 "base64"
@@ -118,7 +137,8 @@ export async function getUserByUserName(req, res) {
         if (user.banner)
             user.banner = Buffer.from(user.banner).toString("base64");
 
-        res.status(200).json({ user });
+        const { password: _, ...safeUser } = user;
+        res.status(200).json({ user: safeUser });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
@@ -171,14 +191,42 @@ export async function updateAbout(req, res) {
 
 export async function updateProfile(req, res) {
     try {
-        const { email } = req.body;
+        const { email, name, username, password, npassword, cpassword } = req.body;
+
+        const user = await prisma.user.findUnique({ where: { email } });
+        if (!user) return res.status(404).json({ error: "User not found" });
 
         const updateData = {};
-        if (req.files.profilePicture) {
-            updateData.profilePicture = req.files.profilePicture[0].buffer;
+
+        // Handle name update
+        if (name) updateData.name = name;
+
+        // Handle username update
+        if (username && username !== user.username) {
+            const usernameExists = await prisma.user.findUnique({ where: { username } });
+            if (usernameExists) return res.status(400).json({ error: "Username already taken" });
+            updateData.username = username;
         }
-        if (req.files.banner) {
-            updateData.banner = req.files.banner[0].buffer;
+
+        // Handle password update
+        if (password && npassword) {
+            const isMatch = await bcrypt.compare(password, user.password);
+            if (!isMatch) return res.status(400).json({ error: "Incorrect current password" });
+
+            if (npassword !== cpassword) return res.status(400).json({ error: "New passwords do not match" });
+
+            const salt = await bcrypt.genSalt(10);
+            updateData.password = await bcrypt.hash(npassword, salt);
+        }
+
+        // Handle image updates
+        if (req.files) {
+            if (req.files.profilePicture) {
+                updateData.profilePicture = req.files.profilePicture[0].buffer;
+            }
+            if (req.files.banner) {
+                updateData.banner = req.files.banner[0].buffer;
+            }
         }
 
         await prisma.user.update({

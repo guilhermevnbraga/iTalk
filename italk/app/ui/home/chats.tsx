@@ -4,24 +4,9 @@ import { UserIcon } from "@heroicons/react/24/solid";
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-
-interface User {
-    id: Number;
-    name: string;
-    username: string;
-    email: string;
-    password: string;
-    profilePicture: string;
-    banner: string;
-    status: Number;
-    about?: string;
-}
-
-interface Message {
-    id: number;
-    content: string;
-    senderName: string;
-}
+import { User, Message } from "@/types";
+import { useSession } from "next-auth/react";
+import { io } from "socket.io-client";
 
 export default function Chats({
     email,
@@ -30,58 +15,77 @@ export default function Chats({
     email: string;
     username: string;
 }) {
+    const { data: session } = useSession();
     const [lastMessages, setLastMessages] = useState<Message[]>([]);
     const [friends, setFriends] = useState<User[]>([]);
 
     const fetchFriends = async () => {
-        const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/friend/list/${email}`
-        );
+        if (!session?.user?.token) return;
+        try {
+            const response = await fetch(
+                `${process.env.NEXT_PUBLIC_DB_URL}/friend/list`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${session.user.token}`,
+                    },
+                }
+            );
 
-        const data = await response.json();
-
-        if (response.status === 400) {
-            console.log(data);
-        } else {
-            setFriends(data.friends);
-            data.friends.forEach(async (friend: User) => {
-                const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_DB_URL}/message/last?senderName=${username}&receiverName=${friend.username}`
-                );
-
-                const data = await response.json();
-                console.log(data.lastMessage);
-
-                if (data.lastMessage) {
-                    setLastMessages((lastMessages) => [
-                        ...lastMessages,
+            const friendData = await response.json();
+            if (friendData.friends) {
+                setFriends(friendData.friends);
+                
+                const messagePromises = friendData.friends.map(async (friend: User) => {
+                    const msgResponse = await fetch(
+                        `${process.env.NEXT_PUBLIC_DB_URL}/message/last?receiverName=${friend.username}`,
                         {
-                            id: data.lastMessage.id,
-                            content: data.lastMessage.content,
-                            senderName: data.lastMessage.senderName,
-                        },
-                    ]);
-                }
+                            headers: {
+                                Authorization: `Bearer ${session.user.token}`,
+                            },
+                        }
+                    );
+                    const msgData = await msgResponse.json();
+                    return msgData.lastMessage;
+                });
 
-                if (response.status === 400) {
-                    console.log("Last Message Error");
-                    console.log(response);
-                }
-            });
+                const fetchedMessages = await Promise.all(messagePromises);
+                setLastMessages(fetchedMessages.filter(m => m !== null));
+            }
+        } catch (err) {
+            console.error("Error fetching friends or messages:", err);
         }
     };
 
     useEffect(() => {
+        if (!session?.user?.token) return;
+
+        const socket = io(process.env.NEXT_PUBLIC_DB_URL as string, {
+            auth: { token: session.user.token },
+        });
+
+        socket.on("new_message", (newMessage: Message) => {
+            setLastMessages((prev) => {
+                const filtered = prev.filter(m => 
+                    !(m.senderId === newMessage.senderId && m.receiverId === newMessage.receiverId) &&
+                    !(m.senderId === newMessage.receiverId && m.receiverId === newMessage.senderId)
+                );
+                return [newMessage, ...filtered];
+            });
+        });
+
         const interval = setInterval(() => {
             fetchFriends();
-        }, 1000);
+        }, 60000); // Polling de backup a cada 1min
 
-        return () => clearInterval(interval);
-    }, []);
+        return () => {
+            socket.disconnect();
+            clearInterval(interval);
+        };
+    }, [session]);
 
     useEffect(() => {
         fetchFriends();
-    }, []);
+    }, [session]);
 
     return (
         <div
