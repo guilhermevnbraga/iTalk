@@ -14,7 +14,6 @@ export default function authMiddleware(req, res, next) {
         return res.status(401).json({ error: "Invalid or expired token" });
     }
 
-    // Attach user info to request
     req.userId = decoded.id;
     req.userEmail = decoded.email;
     req.username = decoded.username;

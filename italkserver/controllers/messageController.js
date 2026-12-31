@@ -1,118 +1,74 @@
 import prisma from "../lib/prisma.js";
+import { publicUser } from "../lib/serialize.js";
+
+function conversation(userId, otherId) {
+    return {
+        OR: [
+            { senderId: userId, receiverId: otherId },
+            { senderId: otherId, receiverId: userId },
+        ],
+    };
+}
 
 export async function getMessages(req, res) {
-    try {
-        const { receiverName } = req.query;
-        const senderId = req.userId;
+    const { receiverName } = req.query;
 
-        const receiver = await prisma.user.findUnique({
-            where: { username: receiverName },
-        });
+    const receiver = await prisma.user.findUnique({ where: { username: receiverName } });
+    if (!receiver) return res.status(404).json({ error: "Receiver not found" });
 
-        if (!receiver) return res.status(404).json({ error: "Receiver not found" });
+    const messages = await prisma.message.findMany({
+        where: conversation(req.userId, receiver.id),
+        orderBy: { date: "asc" },
+    });
 
-        const messages = await prisma.message.findMany({
-            where: {
-                OR: [
-                    { senderId: senderId, receiverId: receiver.id },
-                    { senderId: receiver.id, receiverId: senderId },
-                ],
-            },
-            orderBy: { date: "asc" },
-        });
-
-        const newMessages = messages.map((message) => {
-            if (message.date) {
-                message.date = message.date.toString();
-            }
-            return message;
-        });
-
-        res.status(200).json({ messages: newMessages });
-    } catch (err) {
-        res.status(400).json({ error: err.message });
-    }
+    res.status(200).json({
+        messages: messages.map((message) => ({ ...message, date: message.date.toString() })),
+    });
 }
 
 export async function sendMessage(req, res) {
-    try {
-        const { receiverName, content } = req.body;
-        const senderId = req.userId;
-        const io = req.app.get("io");
+    const { receiverName, content } = req.body;
 
-        const receiver = await prisma.user.findUnique({
-            where: { username: receiverName },
-        });
+    const receiver = await prisma.user.findUnique({ where: { username: receiverName } });
+    if (!receiver) return res.status(404).json({ error: "Receiver not found" });
 
-        if (!receiver) return res.status(404).json({ error: "Receiver not found" });
+    const message = await prisma.message.create({
+        data: {
+            senderId: req.userId,
+            receiverId: receiver.id,
+            content,
+            date: Date.now(),
+        },
+    });
 
-        const message = await prisma.message.create({
-            data: {
-                senderId: senderId,
-                receiverId: receiver.id,
-                content,
-                date: Date.now(),
-            },
-        });
+    const sent = { ...message, date: message.date.toString() };
+    req.app.get("io")?.to([`user:${receiver.id}`, `user:${req.userId}`]).emit("new_message", sent);
 
-        // Enviar via Socket
-        if (io) {
-            io.to(`user:${receiver.id}`).emit("new_message", {
-                ...message,
-                date: message.date.toString(),
-            });
-        }
-
-        res.status(200).json({ message: "Message sent successfully" });
-    } catch (err) {
-        res.status(400).json({ error: err.message });
-    }
+    res.status(200).json({ message: "Message sent successfully", sent });
 }
 
-export async function getLastMessage(req, res) {
-    try {
-        const { receiverName } = req.query;
-        const senderId = req.userId;
+export async function getConversations(req, res) {
+    const friendships = await prisma.friend.findMany({
+        where: { userId: req.userId },
+        include: { friend: true },
+    });
 
-        const receiver = await prisma.user.findUnique({
-            where: { username: receiverName },
-        });
+    const conversations = await Promise.all(
+        friendships.map(async ({ friend }) => {
+            const lastMessage = await prisma.message.findFirst({
+                where: conversation(req.userId, friend.id),
+                orderBy: { date: "desc" },
+            });
 
-        if (!receiver) return res.status(404).json({ error: "Receiver not found" });
+            return {
+                friend: publicUser(friend),
+                lastMessage: lastMessage && {
+                    ...lastMessage,
+                    date: lastMessage.date.toString(),
+                },
+            };
+        })
+    );
 
-        const sender = await prisma.user.findUnique({ where: { id: senderId } });
-
-        const lastMessage = await prisma.message.findFirst({
-            where: {
-                OR: [
-                    { senderId: senderId, receiverId: receiver.id },
-                    { senderId: receiver.id, receiverId: senderId },
-                ],
-            },
-            orderBy: { date: "desc" },
-            take: 1,
-        });
-
-        if (!lastMessage) {
-            return res.status(200).json({ lastMessage: null });
-        }
-
-        if (typeof lastMessage.date === "bigint") {
-            lastMessage.date = lastMessage.date.toString();
-        }
-
-        if (lastMessage.senderId === senderId) {
-            lastMessage.senderName = "You";
-            lastMessage.receiverName = receiver.name;
-        } else {
-            lastMessage.senderName = receiver.name;
-            lastMessage.receiverName = "You";
-        }
-
-        lastMessage.receiverId = receiver.id;
-
-        res.status(200).json({ lastMessage });
-    } catch (err) {
-        res.status(400).json({ error: err.message });
-    }
+    res.status(200).json({ conversations });
 }

@@ -1,3 +1,46 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --paper: 244 241 234;
+  --surface: 251 250 246;
+  --ink: 17 17 17;
+  --muted: 107 103 95;
+  --line: 17 17 17;
+  --accent: 217 56 30;
+  --accent-ink: 255 255 255;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: 18 17 16;
+    --surface: 28 27 25;
+    --ink: 240 237 229;
+    --muted: 163 158 148;
+    --line: 240 237 229;
+    --accent: 240 84 58;
+    --accent-ink: 18 17 16;
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink font-sans;
+  }
+
+  h1, h2, h3 {
+    @apply font-display;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

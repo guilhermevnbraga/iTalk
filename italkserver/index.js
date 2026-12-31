@@ -2,20 +2,17 @@ import express from "express";
 import cors from "cors";
 import { Server } from "socket.io";
 import { createServer } from "http";
-import jwt from "jsonwebtoken";
 
 import friendRouter from "./routes/friend.routes.js";
 import messageRouter from "./routes/message.routes.js";
 import postRouter from "./routes/post.routes.js";
 import userRouter from "./routes/user.routes.js";
 import authMiddleware from "./middleware/auth.js";
+import { verifyToken } from "./lib/auth.js";
 
 const app = express();
 
-const allowedOrigins = [
-    "https://italk-zeta.vercel.app",
-    "http://localhost:3000",
-];
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:3000").split(",");
 const corsOptions = {
     origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin)) {
@@ -40,7 +37,11 @@ app.use("/friend", authMiddleware, friendRouter);
 app.use("/message", authMiddleware, messageRouter);
 
 app.get("/", (req, res) => {
-    res.send("Hello World!");
+    res.json({ status: "ok" });
+});
+
+app.use((err, req, res, next) => {
+    res.status(400).json({ error: err.message });
 });
 
 const port = process.env.PORT || 3001;
@@ -49,32 +50,19 @@ const io = new Server(httpServer, {
     cors: corsOptions,
 });
 
-// Autenticação de Sockets (JWT)
 io.use((socket, next) => {
     const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.split(" ")[1];
-    if (!token) return next(new Error("Authentication error"));
+    const user = verifyToken(token);
+    if (!user) return next(new Error("Authentication error"));
 
-    try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        socket.userId = decoded.id;
-        next();
-    } catch (err) {
-        next(new Error("Authentication error"));
-    }
+    socket.userId = user.id;
+    next();
 });
 
 io.on("connection", (socket) => {
-    console.log(`User connected: ${socket.userId}`);
-    
-    // Cada usuário entra em sua própria sala pelo ID
     socket.join(`user:${socket.userId}`);
-
-    socket.on("disconnect", () => {
-        console.log(`User disconnected: ${socket.userId}`);
-    });
 });
 
-// Passar IO para os roteadores (opcional se usar eventos broadcast)
 app.set("io", io);
 
 httpServer.listen(port, () => {

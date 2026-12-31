@@ -1,4 +1,5 @@
 import express from "express";
+import asyncHandler from "../lib/asyncHandler.js";
 import multer from "multer";
 import {
     register,
@@ -18,21 +19,23 @@ const storage = multer.memoryStorage();
 const limits = { fileSize: 1024 * 1024 * 5 };
 const upload = multer({ storage, limits });
 
-userRouter.get("/email/:email", getUserByEmail);
-userRouter.get("/username/:username", getUserByUserName);
-userRouter.get("/search/:search", searchUsers);
-userRouter.post("/register", register);
-userRouter.post("/login", login);
-userRouter.post("/logout", logout);
-userRouter.patch("/about", authMiddleware, updateAbout);
+userRouter.post("/register", asyncHandler(register));
+userRouter.post("/login", asyncHandler(login));
+
+userRouter.use(authMiddleware);
+
+userRouter.get("/email/:email", asyncHandler(getUserByEmail));
+userRouter.get("/username/:username", asyncHandler(getUserByUserName));
+userRouter.get("/search/:search", asyncHandler(searchUsers));
+userRouter.post("/logout", asyncHandler(logout));
+userRouter.patch("/about", asyncHandler(updateAbout));
 userRouter.patch(
     "/profile",
-    authMiddleware,
     upload.fields([
         { name: "profilePicture", maxCount: 1 },
         { name: "banner", maxCount: 1 },
     ]),
-    updateProfile
+    asyncHandler(updateProfile)
 );
 
 export default userRouter;

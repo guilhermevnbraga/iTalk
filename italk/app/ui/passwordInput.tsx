@@ -1,47 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
+import Field from "./field";
 
-interface PasswordInputProps {
-    label: string;
-    onChange?: (value: string) => void;
-}
+type PasswordInputProps = Omit<React.ComponentProps<typeof Field>, "type">;
 
-export default function PasswordInput({ label, onChange }: PasswordInputProps) {
-    const [showPassword, setShowPassword] = useState(false);
+export default function PasswordInput(props: PasswordInputProps) {
+    const [visible, setVisible] = useState(false);
 
     return (
-        <div>
-            <label
-                htmlFor="password"
-                className="ml-3 md:text-base text-xs font-medium"
+        <div className="relative">
+            <Field type={visible ? "text" : "password"} {...props} />
+            <button
+                type="button"
+                onClick={() => setVisible(!visible)}
+                className="absolute right-3 top-0 text-xs font-bold uppercase tracking-wider hover:text-accent"
             >
-                {label}
-            </label>
-            <div className="shadow-lg flex items-center justify-between border-solid border-2 rounded-3xl border-[#2d85c3] bg-white px-2">
-                <input
-                    type={showPassword ? "text" : "password"}
-                    id="password"
-                    className="w-11/12 px-3 p-2 bg-transparent focus:outline-0 placeholder:text-sm landscape:placeholder:text-base"
-                    placeholder="•••••••••••••••"
-                    onChange={(e) => {
-                        if (onChange) return onChange(e.target.value);
-                    }}
-                />
-                <button
-                    onClick={(e) => {
-                        e.preventDefault();
-                        setShowPassword(!showPassword);
-                    }}
-                >
-                    {showPassword ? (
-                        <EyeIcon className="w-6 h-6 mr-1" />
-                    ) : (
-                        <EyeSlashIcon className="w-6 h-6 mr-1" />
-                    )}
-                </button>
-            </div>
+                {visible ? "Hide" : "Show"}
+            </button>
         </div>
     );
 }
