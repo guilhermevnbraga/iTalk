@@ -1,68 +1,36 @@
-import Header from "@/app/ui/home/header";
-import Chats from "@/app/ui/chat/chats";
-import Chat from "@/app/ui/chat/chat";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
+import Header from "@/app/ui/home/header";
+import Conversations from "@/app/ui/chat/conversations";
+import Chat from "@/app/ui/chat/chat";
+import { api } from "@/lib/api";
 
 export default async function Page({ params }: { params: { name: string } }) {
     const session = await getServerSession();
+    if (!session) redirect("/");
 
-    if (!session) {
-        redirect("/");
-    }
+    const { token, email } = session.user;
+    const [meResponse, friendResponse] = await Promise.all([
+        api(`/user/email/${email}`, token),
+        api(`/user/username/${params.name}`, token),
+    ]);
+    if (!meResponse.ok) redirect("/account/login");
+    if (!friendResponse.ok) redirect("/home");
 
-    const { name } = params;
-    const token = session.user.token;
-
-    const fetchUsername = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/user/email/${session?.user?.email}`,
-        {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        }
-    );
-
-    let username = "";
-    const usernameData = await fetchUsername.json();
-    if (fetchUsername.status === 400 || fetchUsername.status === 401) {
-        console.log(usernameData);
-    } else {
-        username = usernameData.user.username;
-    }
-
-    const fetchUser = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/user/username/${name}`,
-        {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        }
-    );
-
-    let profilePicture = "";
-    const userData = await fetchUser.json();
-    if (fetchUser.status === 400) {
-        console.log(userData);
-    } else {
-        profilePicture = userData.user.profilePicture;
-    }
+    const { user: me } = await meResponse.json();
+    const { user: friend } = await friendResponse.json();
 
     return (
-        <>
-            <Header
-                name={session?.user?.name || " "}
-                email={session?.user?.email || ""}
-                username={username}
-                profile={profilePicture}
-            ></Header>
-            <main className="flex w-full h-[92vh]">
-                <Chats
-                    username={username}
-                    email={session?.user?.email || ""}
-                ></Chats>
-                <Chat username={name} email={session?.user?.email || ""}></Chat>
+        <div className="flex h-screen flex-col">
+            <Header name={me.name} username={me.username} profile={me.profilePicture} />
+            <main className="grid min-h-0 grow md:grid-cols-12">
+                <aside className="hidden overflow-y-auto border-r border-line md:col-span-4 md:block lg:col-span-3">
+                    <Conversations searchable />
+                </aside>
+                <div className="min-h-0 md:col-span-8 lg:col-span-9">
+                    <Chat friend={friend} token={token} />
+                </div>
             </main>
-        </>
+        </div>
     );
 }
