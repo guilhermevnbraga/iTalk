@@ -2,43 +2,26 @@ import prisma from "../lib/prisma.js";
 
 export async function createPost(req, res) {
     const { message, locale, mood } = req.body;
+    const { pictures = [], attachments = [] } = req.files;
 
-    const post = await prisma.post.create({
+    await prisma.post.create({
         data: {
             userId: req.userId,
             message,
             locale,
             mood,
             date: Date.now(),
+            postPictures: {
+                create: pictures.map(({ buffer }) => ({ picture: buffer })),
+            },
+            attachments: {
+                create: attachments.map(({ originalname, buffer }) => ({
+                    title: originalname,
+                    attachment: buffer,
+                })),
+            },
         },
     });
-
-    if (req.files.pictures) {
-        await Promise.all(
-            req.files.pictures.map((picture) =>
-                prisma.postPicture.create({
-                    data: {
-                        postId: post.id,
-                        picture: picture.buffer,
-                    },
-                })
-            )
-        );
-    }
-
-    if (req.files.attachments) {
-        await Promise.all(
-            req.files.attachments.map((attachment) =>
-                prisma.attachment.create({
-                    data: {
-                        postId: post.id,
-                        title: attachment.originalname,
-                        attachment: attachment.buffer,
-                    },
-                })
-            )
-        );
-    }
 
     res.status(200).json({ message: "Message posted successfully" });
 }
