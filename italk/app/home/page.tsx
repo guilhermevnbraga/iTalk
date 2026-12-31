@@ -13,6 +13,7 @@ export default async function Page() {
     if (!session) redirect("/");
 
     const response = await api(`/user/email/${session.user.email}`, session.user.token);
+    if (!response.ok) redirect("/account/login");
     const { user } = await response.json();
 
     return (
