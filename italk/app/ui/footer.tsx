@@ -8,7 +8,7 @@ const links = [
 export default function Footer() {
     return (
         <footer className="flex flex-col items-center justify-between gap-2 border-t border-line px-6 py-4 text-sm sm:flex-row">
-            <span>© 2024 Guilherme Braga</span>
+            <span>© {new Date().getFullYear()} Guilherme Braga</span>
             <nav className="flex gap-6">
                 {links.map(({ href, label }) => (
                     <Link
