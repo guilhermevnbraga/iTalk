@@ -1,38 +1,45 @@
 import Header from "./ui/header";
 import Footer from "./ui/footer";
-import Link from "next/link";
-import Image from "next/image";
-import talk from "./ui/imgs/talk.webp";
+import { LinkButton } from "./ui/button";
+
+const features = [
+    { title: "Posts", text: "Text, photos, files, place and mood." },
+    { title: "Friends", text: "Search people and build your list." },
+    { title: "Chat", text: "Live messages between friends." },
+];
 
 export default function Page() {
     return (
-        <main className="min-h-screen flex flex-col bg-[#edeff1]">
-            <Header></Header>
-            <div className="flex flex-col lg:flex-row justify-around items-center grow">
-                <section className="flex flex-col items-center w-full lg:w-1/2 text-center lg:text-left">
-                    <span className="font-black text-4xl sm:text-5xl md:text-7xl lg:text-5xl mb-6 lg:mb-3">
-                        Manage your life
-                    </span>
-                    <span className="font-light text-sm sm:text-lg md:text-2xl lg:text-lg mb-16">
-                        Connect with friends and family
-                    </span>
-                    <Link
-                        className="shadow flex justify-center p-3 rounded-3xl border-2 border-[#2d85c3] bg-[#2d85c3] text-white hover:bg-white hover:text-[#2d85c3] font-medium hover:scale-105 transition-transform duration-300
-                        w-full max-w-xs sm:max-w-sm md:max-w-md lg:w-1/3"
-                        href="/account/login"
-                    >
-                        Connect now
-                    </Link>
+        <div className="flex min-h-screen flex-col">
+            <Header />
+            <main className="grow">
+                <section className="mx-auto grid max-w-6xl gap-10 px-6 py-16 md:grid-cols-12 md:py-28">
+                    <h1 className="text-5xl font-bold leading-none tracking-tight sm:text-7xl md:col-span-8 md:text-8xl">
+                        Talk to the people you know<span className="text-accent">.</span>
+                    </h1>
+                    <div className="flex flex-col justify-end gap-6 md:col-span-4">
+                        <p className="text-lg">
+                            Share posts, add friends and chat, all in one place.
+                        </p>
+                        <LinkButton href="/account/register" variant="primary">
+                            Create account
+                        </LinkButton>
+                    </div>
                 </section>
-                <aside className="hidden landscape:flex justify-center lg:w-1/2">
-                    <figure className="shadow-md w-2/3 rounded-xl">
-                        <Image src={talk} width={999} height={999} alt="talk"></Image>
-                    </figure>
-                </aside>
-            </div>
-            <div className="w-full mt-auto">
-                <Footer></Footer>
-            </div>
-        </main>
+                <ul className="grid border-y border-line md:grid-cols-3">
+                    {features.map(({ title, text }, index) => (
+                        <li
+                            key={title}
+                            className="flex flex-col gap-2 border-b border-line p-6 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0"
+                        >
+                            <span className="font-display text-sm text-accent">0{index + 1}</span>
+                            <h2 className="text-2xl font-bold">{title}</h2>
+                            <p className="text-muted">{text}</p>
+                        </li>
+                    ))}
+                </ul>
+            </main>
+            <Footer />
+        </div>
     );
 }
