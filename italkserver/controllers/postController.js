@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { toBase64 } from "../lib/serialize.js";
 
 export async function createPost(req, res) {
     const { message, locale, mood } = req.body;
@@ -29,19 +30,17 @@ export async function createPost(req, res) {
 export async function getUserPost(req, res) {
     const { ids, username } = req.query;
 
-    let userId;
-    if (username !== 'undefined') {
-        const user = await prisma.user.findUnique({
-            where: { username: username },
-        });
-        if (!user) return res.status(404).json({ error: "User not found" });
-        userId = user.id;
+    let userFilter = {};
+    if (username) {
+        const author = await prisma.user.findUnique({ where: { username } });
+        if (!author) return res.status(404).json({ error: "User not found" });
+        userFilter = { userId: author.id };
     }
 
     const posts = await prisma.post.findMany({
         where: {
             id: { notIn: ids ? JSON.parse(ids) : [] },
-            ...(username !== 'undefined' && username !== undefined && { userId }),
+            ...userFilter,
         },
         orderBy: { date: "desc" },
         take: 5,
@@ -54,37 +53,26 @@ export async function getUserPost(req, res) {
         },
     });
 
-    const currentUserId = req.userId;
-
-    const enrichedPosts = posts.map((post) => {
-        const result = {
-            id: post.id,
-            userId: post.userId,
-            message: post.message,
-            locale: post.locale,
-            mood: post.mood,
-            date: typeof post.date === "bigint" ? post.date.toString() : post.date,
-            username: post.user?.username,
-            name: post.user?.name,
-            profilePicture: post.user?.profilePicture
-                ? Buffer.from(post.user.profilePicture).toString("base64")
-                : null,
-            pictures: post.postPictures.map((picture) =>
-                Buffer.from(picture.picture).toString("base64")
-            ),
-            attachments: post.attachments.map((attachment) => [
-                attachment.title,
-                Buffer.from(attachment.attachment).toString("base64"),
-            ]),
-            likesCount: post.likes.length,
-            commentsCount: post.comments.length,
-            hasLiked: post.likes.some(like => like.userId === currentUserId),
-        };
-        return result;
-    });
+    const enrichedPosts = posts.map((post) => ({
+        id: post.id,
+        userId: post.userId,
+        message: post.message,
+        locale: post.locale,
+        mood: post.mood,
+        date: post.date?.toString(),
+        username: post.user?.username,
+        name: post.user?.name,
+        profilePicture: toBase64(post.user?.profilePicture),
+        pictures: post.postPictures.map(({ picture }) => toBase64(picture)),
+        attachments: post.attachments.map(({ title, attachment }) => [title, toBase64(attachment)]),
+        likesCount: post.likes.length,
+        commentsCount: post.comments.length,
+        hasLiked: post.likes.some((like) => like.userId === req.userId),
+    }));
 
     res.status(200).json({ posts: enrichedPosts });
 }
+
 export async function toggleLike(req, res) {
     const { postId } = req.body;
     const userId = req.userId;
@@ -126,9 +114,7 @@ export async function addComment(req, res) {
             ...comment,
             date: comment.date.toString(),
             name: comment.user.name,
-            profilePicture: comment.user.profilePicture
-                ? Buffer.from(comment.user.profilePicture).toString("base64")
-                : null,
+            profilePicture: toBase64(comment.user.profilePicture),
         },
     });
 }
@@ -147,9 +133,7 @@ export async function getComments(req, res) {
         content: c.content,
         date: c.date.toString(),
         name: c.user.name,
-        profilePicture: c.user.profilePicture
-            ? Buffer.from(c.user.profilePicture).toString("base64")
-            : null,
+        profilePicture: toBase64(c.user.profilePicture),
     }));
 
     res.status(200).json({ comments: enrichedComments });
