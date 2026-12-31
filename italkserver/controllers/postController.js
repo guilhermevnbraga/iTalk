@@ -48,8 +48,8 @@ export async function getUserPost(req, res) {
             user: true,
             postPictures: true,
             attachments: true,
-            likes: true,
-            comments: true,
+            likes: { where: { userId: req.userId } },
+            _count: { select: { likes: true, comments: true } },
         },
     });
 
@@ -65,9 +65,9 @@ export async function getUserPost(req, res) {
         profilePicture: toBase64(post.user?.profilePicture),
         pictures: post.postPictures.map(({ picture }) => toBase64(picture)),
         attachments: post.attachments.map(({ title, attachment }) => [title, toBase64(attachment)]),
-        likesCount: post.likes.length,
-        commentsCount: post.comments.length,
-        hasLiked: post.likes.some((like) => like.userId === req.userId),
+        likesCount: post._count.likes,
+        commentsCount: post._count.comments,
+        hasLiked: post.likes.length > 0,
     }));
 
     res.status(200).json({ posts: enrichedPosts });
