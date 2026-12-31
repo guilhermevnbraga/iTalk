@@ -1,6 +1,11 @@
-import { Montserrat } from "next/font/google";
+import { Archivo, Space_Grotesk } from "next/font/google";
 
-export const montserrat = Montserrat({
+export const archivo = Archivo({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "700"],
+  variable: "--font-archivo",
+});
+
+export const grotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-grotesk",
 });
