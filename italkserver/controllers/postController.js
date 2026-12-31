@@ -2,14 +2,11 @@ import prisma from "../lib/prisma.js";
 
 export async function createPost(req, res) {
     try {
-        const { email, message, locale, mood } = req.body;
-
-        const user = await prisma.user.findUnique({ where: { email } });
-        if (!user) return res.status(400).json({ error: "User not found" });
+        const { message, locale, mood } = req.body;
 
         const post = await prisma.post.create({
             data: {
-                userId: user.id,
+                userId: req.userId,
                 message,
                 locale,
                 mood,
