@@ -191,9 +191,9 @@ export async function updateAbout(req, res) {
 
 export async function updateProfile(req, res) {
     try {
-        const { email, name, username, password, npassword, cpassword } = req.body;
+        const { name, username, password, npassword, cpassword } = req.body;
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        const user = await prisma.user.findUnique({ where: { id: req.userId } });
         if (!user) return res.status(404).json({ error: "User not found" });
 
         const updateData = {};
@@ -230,7 +230,7 @@ export async function updateProfile(req, res) {
         }
 
         await prisma.user.update({
-            where: { email },
+            where: { id: user.id },
             data: updateData,
         });
 
