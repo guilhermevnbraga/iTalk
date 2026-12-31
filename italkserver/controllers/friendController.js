@@ -28,8 +28,15 @@ export async function createFriend(req, res) {
 }
 
 export async function getFriends(req, res) {
+    const { username } = req.query;
+
+    const owner = username
+        ? await prisma.user.findUnique({ where: { username } })
+        : { id: req.userId };
+    if (!owner) return res.status(404).json({ error: "User not found" });
+
     const friendships = await prisma.friend.findMany({
-        where: { userId: req.userId },
+        where: { userId: owner.id },
         include: { friend: true },
     });
 
