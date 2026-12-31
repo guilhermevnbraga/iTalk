@@ -1,4 +1,5 @@
 import express from "express";
+import asyncHandler from "../lib/asyncHandler.js";
 import {
     getMessages,
     sendMessage,
@@ -7,8 +8,8 @@ import {
 
 const messageRouter = express.Router();
 
-messageRouter.get("/chat", getMessages);
-messageRouter.get("/last", getLastMessage);
-messageRouter.post("/send", sendMessage);
+messageRouter.get("/chat", asyncHandler(getMessages));
+messageRouter.get("/last", asyncHandler(getLastMessage));
+messageRouter.post("/send", asyncHandler(sendMessage));
 
 export default messageRouter;
