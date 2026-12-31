@@ -43,6 +43,10 @@ app.get("/", (req, res) => {
     res.send("Hello World!");
 });
 
+app.use((err, req, res, next) => {
+    res.status(400).json({ error: err.message });
+});
+
 const port = process.env.PORT || 3001;
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
