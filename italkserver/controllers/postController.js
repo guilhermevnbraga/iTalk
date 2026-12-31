@@ -96,11 +96,10 @@ export async function toggleLike(req, res) {
 
 export async function addComment(req, res) {
     const { postId, content } = req.body;
-    const userId = req.userId;
 
     const comment = await prisma.comment.create({
         data: {
-            userId,
+            userId: req.userId,
             postId,
             content,
             date: Date.now(),
@@ -111,7 +110,8 @@ export async function addComment(req, res) {
     res.status(200).json({
         message: "Comment added",
         comment: {
-            ...comment,
+            id: comment.id,
+            content: comment.content,
             date: comment.date.toString(),
             name: comment.user.name,
             profilePicture: toBase64(comment.user.profilePicture),
