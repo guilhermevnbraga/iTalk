@@ -41,12 +41,10 @@ export async function sendMessage(req, res) {
         },
     });
 
-    req.app.get("io")?.to([`user:${receiver.id}`, `user:${req.userId}`]).emit("new_message", {
-        ...message,
-        date: message.date.toString(),
-    });
+    const sent = { ...message, date: message.date.toString() };
+    req.app.get("io")?.to([`user:${receiver.id}`, `user:${req.userId}`]).emit("new_message", sent);
 
-    res.status(200).json({ message: "Message sent successfully" });
+    res.status(200).json({ message: "Message sent successfully", sent });
 }
 
 export async function getConversations(req, res) {
