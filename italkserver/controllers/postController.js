@@ -75,23 +75,16 @@ export async function getUserPost(req, res) {
 
 export async function toggleLike(req, res) {
     const { postId } = req.body;
-    const userId = req.userId;
+    const like = { userId_postId: { userId: req.userId, postId } };
 
-    const existingLike = await prisma.like.findUnique({
-        where: { userId_postId: { userId, postId } },
-    });
-
+    const existingLike = await prisma.like.findUnique({ where: like });
     if (existingLike) {
-        await prisma.like.delete({
-            where: { userId_postId: { userId, postId } },
-        });
-        res.status(200).json({ message: "Post unliked", hasLiked: false });
-    } else {
-        await prisma.like.create({
-            data: { userId, postId },
-        });
-        res.status(200).json({ message: "Post liked", hasLiked: true });
+        await prisma.like.delete({ where: like });
+        return res.status(200).json({ message: "Post unliked", hasLiked: false });
     }
+
+    await prisma.like.create({ data: { userId: req.userId, postId } });
+    res.status(200).json({ message: "Post liked", hasLiked: true });
 }
 
 export async function addComment(req, res) {
