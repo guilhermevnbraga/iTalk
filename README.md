@@ -40,7 +40,6 @@ As capturas foram geradas com uma API simulada, sem banco de dados.
 ## Limitações
 
 - Fotos de perfil, imagens e anexos de posts ficam no banco como `Bytes` e voltam em base64 nas respostas. Para um volume maior, o certo seria guardar os arquivos em um storage e salvar só a URL.
-- O schema do Prisma está à frente das migrations (curtidas e comentários não têm migration), por isso o `migrate dev` do passo 2 gera a migration que falta.
 - O estado online é gravado no login e no logout, então uma sessão fechada sem logout continua como online.
 
 ## Como Executar o Projeto localmente
@@ -65,7 +64,7 @@ As capturas foram geradas com uma API simulada, sem banco de dados.
     cd italkserver
     cp .env.example .env
     npm install
-    npx prisma migrate dev
+    npx prisma migrate deploy
     npm run server
     ```
 
