@@ -45,7 +45,7 @@ export default function Banner({ user, isOwner, hasFriend }: BannerProps) {
             </div>
             <div className="flex flex-wrap items-end justify-between gap-4 p-6">
                 <div className="flex items-end gap-4">
-                    <div className="-mt-16 bg-paper p-1">
+                    <div className="relative -mt-16 bg-paper p-1">
                         <Avatar name={user.name} src={user.profilePicture} size={96} />
                     </div>
                     <div>
