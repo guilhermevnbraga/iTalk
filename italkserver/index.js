@@ -12,10 +12,7 @@ import { verifyToken } from "./lib/auth.js";
 
 const app = express();
 
-const allowedOrigins = [
-    "https://italk-zeta.vercel.app",
-    "http://localhost:3000",
-];
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:3000").split(",");
 const corsOptions = {
     origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin)) {
