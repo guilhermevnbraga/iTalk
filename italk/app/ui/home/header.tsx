@@ -1,186 +1,103 @@
 "use client";
 
-import { UserIcon } from "@heroicons/react/24/outline";
-import { MagnifyingGlassIcon } from "@heroicons/react/24/solid";
-import { ArrowRightOnRectangleIcon } from "@heroicons/react/24/outline";
-import { useState, useEffect, useRef } from "react";
-import { signOut } from "next-auth/react";
-import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
+import Avatar from "../avatar";
+import { User } from "@/types";
 
 interface HeaderProps {
     name: string;
     username: string;
-    email: string;
     profile: string | null;
 }
 
-interface Data {
-    error?: string;
-    user?: Array<User>;
-}
-
-interface User {
-    id: Number;
-    friend_list_id?: Number;
-    name: string;
-    username: string;
-    email: string;
-    password: string;
-    profilePicture: string;
-    status: Number;
-}
-
-export default function Header({
-    name,
-    username,
-    email,
-    profile,
-}: HeaderProps) {
-    const [isHidden, setIsHidden] = useState(true);
-    const [isSearchActive, setIsSearchActive] = useState(false);
-    const [data, setData] = useState<Data>({});
-    const searchBarRef = useRef(null);
-
-    const logOut = async () => {
-        const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/user/logout`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ email }),
-            }
-        );
-
-        const data = await response.json();
-        if (response.status === 400) console.log(data);
-        signOut();
-    };
-
-    const searchFriends = async (search: string) => {
-        const response = await fetch(
-            `${process.env.NEXT_PUBLIC_DB_URL}/user/search/${search}`
-        );
-
-        const data = await response.json();
-        console.log(data);
-        if (response.status === 400) console.log(data);
-        setData(data);
-    };
-
-    const toggleDiv = () => {
-        setIsHidden(!isHidden);
-    };
+export default function Header({ name, username, profile }: HeaderProps) {
+    const { data: session } = useSession();
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [results, setResults] = useState<User[]>([]);
+    const searchRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (
-                searchBarRef.current &&
-                !(searchBarRef.current as any).contains(event.target)
-            ) {
-                setIsSearchActive(false);
-            }
-        };
+        function closeOnOutsideClick(event: MouseEvent) {
+            if (!searchRef.current?.contains(event.target as Node)) setSearchOpen(false);
+        }
 
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
-        };
-    }, [searchBarRef]);
+        document.addEventListener("mousedown", closeOnOutsideClick);
+        return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+    }, []);
+
+    async function searchUsers(search: string) {
+        if (!search.trim()) return setResults([]);
+
+        const response = await fetch(
+            `${process.env.NEXT_PUBLIC_DB_URL}/user/search/${encodeURIComponent(search)}`,
+            { headers: { Authorization: `Bearer ${session?.user?.token}` } }
+        );
+        if (response.ok) setResults((await response.json()).user);
+    }
+
+    async function logOut() {
+        await fetch(`${process.env.NEXT_PUBLIC_DB_URL}/user/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${session?.user?.token}` },
+        });
+        signOut();
+    }
 
     return (
-        <header className="w-full flex items-center px-6 shadow-lg z-50 h-[8vh] justify-between">
-            <div className="flex w-1/6 font-bold sm:text-2xl">
-                <Link href="/home">
-                    <h1>iTalk</h1>
-                </Link>
-            </div>
-            <div className="w-2/3 relative" ref={searchBarRef}>
-                <div
-                    className="flex flex-row rounded-3xl shadow p-2 sm:p-3 cursor-pointer"
-                    onClick={() => setIsSearchActive(true)}
-                >
-                    <MagnifyingGlassIcon className="h-6 w-6 mr-3" />
-                    <input
-                        type="text"
-                        placeholder="Search for Friends"
-                        className="w-11/12 focus:outline-0"
-                        onChange={(e) => searchFriends(e.target.value)}
-                    />
-                </div>
-                {isSearchActive && (
-                    <div className="absolute top-12 left-0 w-full bg-white shadow-lg rounded-3xl p-3">
-                        <div className="text-gray-600 font-medium mt-6">
-                            {data.error
-                                ? data.error
-                                : data.user
-                                ? data.user.map((user: User, idx) => (
-                                      <Link
-                                          key={idx}
-                                          className="flex mb-6 items-center"
-                                          href={`/${user.username}`}
-                                      >
-                                          {user.profilePicture ? (
-                                              <Image
-                                                  src={`data:image/jpeg;base64,${user.profilePicture}`}
-                                                  alt="perfil"
-                                                  className="w-12 h-12 mr-2 rounded-[50%] p-1"
-                                                  width={30}
-                                                  height={30}
-                                              />
-                                          ) : (
-                                              <UserIcon className="w-12 h-12 mr-3"></UserIcon>
-                                          )}
-                                          <p>{user.name}</p>
-                                      </Link>
-                                  ))
-                                : null}
-                        </div>
-                    </div>
+        <header className="relative flex items-center justify-between gap-4 border-b border-line px-6 py-3">
+            <Link href="/home" className="font-display text-2xl font-bold tracking-tight">
+                iTalk<span className="text-accent">.</span>
+            </Link>
+
+            <div ref={searchRef} className="relative w-full max-w-md">
+                <input
+                    type="search"
+                    aria-label="Search people"
+                    placeholder="Search people"
+                    className="w-full border border-line bg-surface px-3 py-2 placeholder:text-muted"
+                    onFocus={() => setSearchOpen(true)}
+                    onChange={(e) => searchUsers(e.target.value)}
+                />
+                {searchOpen && results.length > 0 && (
+                    <ul className="absolute left-0 top-full z-10 w-full border border-t-0 border-line bg-paper">
+                        {results.map((user) => (
+                            <li key={user.id}>
+                                <Link
+                                    href={`/${user.username}`}
+                                    className="flex items-center gap-3 p-3 hover:bg-surface"
+                                >
+                                    <Avatar name={user.name} src={user.profilePicture} size={32} />
+                                    {user.name}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
                 )}
             </div>
-            <div className="flex items-center">
-                <button className="mr-3" onClick={toggleDiv}>
-                    <span className="items-center flex hover:scale-105 hover:underline">
-                        {name}
-                    </span>
+
+            <div className="relative">
+                <button
+                    aria-expanded={menuOpen}
+                    aria-label="Account menu"
+                    onClick={() => setMenuOpen(!menuOpen)}
+                    className="flex items-center gap-3"
+                >
+                    <span className="hidden font-bold sm:inline">{name}</span>
+                    <Avatar name={name} src={profile} size={36} />
                 </button>
-                <button className="hover:scale-105" onClick={toggleDiv}>
-                    {profile ? (
-                        <Image
-                            src={`data:image/jpeg;base64,${profile}`}
-                            alt="perfil"
-                            className="rounded-[50%] w-12 h-12"
-                            width={999}
-                            height={999}
-                        />
-                    ) : (
-                        <UserIcon className="w-6 h-6"></UserIcon>
-                    )}
-                </button>
-            </div>
-            <div
-                className={`${
-                    isHidden ? "hidden" : "absolute"
-                } top-16 right-6 lg:w-[15vw] w-[40vw]`}
-            >
-                <div className="flex flex-col p-6 bg-white shadow-lg rounded">
-                    <button className="flex flex-row shadow rounded-lg p-3 hover:scale-105 active:scale-95 items-center justify-center lg:justify-start">
-                        <UserIcon className="hidden lg:flex text-gray-900 w-6 h-6 mr-3" />
-                        <Link href={username}>
-                            <span>Your Profile</span>
+                {menuOpen && (
+                    <div className="absolute right-0 top-full z-10 mt-3 flex w-48 flex-col border border-line bg-paper">
+                        <Link href={`/${username}`} className="border-b border-line p-3 hover:bg-surface">
+                            Your profile
                         </Link>
-                    </button>
-                    <button
-                        className="flex flex-row shadow rounded-lg p-3 hover:scale-105 active:scale-95 mt-3 items-center justify-center lg:justify-start"
-                        onClick={() => logOut()}
-                    >
-                        <ArrowRightOnRectangleIcon className="hidden lg:flex text-gray-900 w-6 h-6 mr-3" />
-                        <span>Logout</span>
-                    </button>
-                </div>
+                        <button onClick={logOut} className="p-3 text-left hover:bg-surface hover:text-accent">
+                            Log out
+                        </button>
+                    </div>
+                )}
             </div>
         </header>
     );
