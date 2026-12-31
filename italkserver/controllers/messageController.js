@@ -41,7 +41,7 @@ export async function sendMessage(req, res) {
         },
     });
 
-    req.app.get("io")?.to(`user:${receiver.id}`).emit("new_message", {
+    req.app.get("io")?.to([`user:${receiver.id}`, `user:${req.userId}`]).emit("new_message", {
         ...message,
         date: message.date.toString(),
     });
