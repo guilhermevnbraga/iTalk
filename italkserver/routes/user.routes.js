@@ -18,16 +18,18 @@ const storage = multer.memoryStorage();
 const limits = { fileSize: 1024 * 1024 * 5 };
 const upload = multer({ storage, limits });
 
+userRouter.post("/register", register);
+userRouter.post("/login", login);
+
+userRouter.use(authMiddleware);
+
 userRouter.get("/email/:email", getUserByEmail);
 userRouter.get("/username/:username", getUserByUserName);
 userRouter.get("/search/:search", searchUsers);
-userRouter.post("/register", register);
-userRouter.post("/login", login);
 userRouter.post("/logout", logout);
-userRouter.patch("/about", authMiddleware, updateAbout);
+userRouter.patch("/about", updateAbout);
 userRouter.patch(
     "/profile",
-    authMiddleware,
     upload.fields([
         { name: "profilePicture", maxCount: 1 },
         { name: "banner", maxCount: 1 },

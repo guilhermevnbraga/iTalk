@@ -87,10 +87,8 @@ export async function login(req, res) {
 
 export async function logout(req, res) {
     try {
-        const { email } = req.body;
-
-        await prisma.user.updateMany({
-            where: { email },
+        await prisma.user.update({
+            where: { id: req.userId },
             data: { status: false },
         });
 
