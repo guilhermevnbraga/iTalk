@@ -33,7 +33,7 @@ export interface Post {
     name: string;
     profilePicture?: string | null;
     pictures: string[];
-    attachments: [string, string][]; // [filename, base64]
+    attachments: [string, string][];
     likesCount: number;
     commentsCount: number;
     hasLiked: boolean;
@@ -46,4 +46,9 @@ export interface Comment {
     date: string;
     name: string;
     profilePicture: string | null;
+}
+
+export interface Conversation {
+    friend: User;
+    lastMessage: Message | null;
 }
