@@ -1,26 +1,16 @@
+import Link from "next/link";
 import Footer from "../ui/footer";
-import Image from "next/image";
-import talk from "../ui/imgs/talk5.webp";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
     return (
-        <main className="flex flex-col justify-center items-center bg-[#edeff1] h-screen">
-            <div className="flex flex-row w-full justify-center items-center p-6 h-full">
-                <aside className="hidden landscape:flex flex justify-center items-center w-1/2">
-                    <figure className="w-1/2 shadow-md">
-                        <Image
-                            src={talk}
-                            width={999}
-                            height={999}
-                            alt="talk"
-                        ></Image>
-                    </figure>
-                </aside>
-                <section className="items-center h-full flex landscape:w-1/2 w-full p-3">
-                    {children}
-                </section>
-            </div>
-            <Footer></Footer>
-        </main>
+        <div className="flex min-h-screen flex-col">
+            <header className="border-b border-line px-6 py-4">
+                <Link href="/" className="font-display text-2xl font-bold tracking-tight">
+                    iTalk<span className="text-accent">.</span>
+                </Link>
+            </header>
+            <main className="mx-auto w-full max-w-md grow px-6 py-12">{children}</main>
+            <Footer />
+        </div>
     );
 }
