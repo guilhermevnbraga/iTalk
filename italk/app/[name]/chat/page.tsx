@@ -1,3 +1,4 @@
+import { authOptions } from "@/lib/auth";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Header from "@/app/ui/home/header";
@@ -6,7 +7,7 @@ import Chat from "@/app/ui/chat/chat";
 import { api } from "@/lib/api";
 
 export default async function Page({ params }: { params: { name: string } }) {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session) redirect("/");
 
     const { token, email } = session.user;

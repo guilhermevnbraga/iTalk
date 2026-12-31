@@ -1,3 +1,4 @@
+import { authOptions } from "@/lib/auth";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Header from "../ui/home/header";
@@ -8,7 +9,7 @@ import Conversations from "../ui/chat/conversations";
 import { api } from "@/lib/api";
 
 export default async function Page() {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session) redirect("/");
 
     const response = await api(`/user/email/${session.user.email}`, session.user.token);
