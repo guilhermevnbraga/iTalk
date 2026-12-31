@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { publicUser } from "../lib/serialize.js";
 
 function conversation(userId, otherId) {
     return {
@@ -48,27 +49,28 @@ export async function sendMessage(req, res) {
     res.status(200).json({ message: "Message sent successfully" });
 }
 
-export async function getLastMessage(req, res) {
-    const { receiverName } = req.query;
-
-    const receiver = await prisma.user.findUnique({ where: { username: receiverName } });
-    if (!receiver) return res.status(404).json({ error: "Receiver not found" });
-
-    const lastMessage = await prisma.message.findFirst({
-        where: conversation(req.userId, receiver.id),
-        orderBy: { date: "desc" },
+export async function getConversations(req, res) {
+    const friendships = await prisma.friend.findMany({
+        where: { userId: req.userId },
+        include: { friend: true },
     });
-    if (!lastMessage) return res.status(200).json({ lastMessage: null });
 
-    const sentByUser = lastMessage.senderId === req.userId;
+    const conversations = await Promise.all(
+        friendships.map(async ({ friend }) => {
+            const lastMessage = await prisma.message.findFirst({
+                where: conversation(req.userId, friend.id),
+                orderBy: { date: "desc" },
+            });
 
-    res.status(200).json({
-        lastMessage: {
-            ...lastMessage,
-            date: lastMessage.date.toString(),
-            senderName: sentByUser ? "You" : receiver.name,
-            receiverName: sentByUser ? receiver.name : "You",
-            receiverId: receiver.id,
-        },
-    });
+            return {
+                friend: publicUser(friend),
+                lastMessage: lastMessage && {
+                    ...lastMessage,
+                    date: lastMessage.date.toString(),
+                },
+            };
+        })
+    );
+
+    res.status(200).json({ conversations });
 }
