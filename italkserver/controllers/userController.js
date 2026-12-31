@@ -176,10 +176,10 @@ export async function searchUsers(req, res) {
 
 export async function updateAbout(req, res) {
     try {
-        const { email, about } = req.body;
+        const { about } = req.body;
 
         await prisma.user.update({
-            where: { email },
+            where: { id: req.userId },
             data: { about },
         });
 
