@@ -3,18 +3,17 @@
 import { useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import Avatar from "../avatar";
 import Button from "../button";
 
 interface PostProps {
     profile: string | null;
     name: string;
+    onPosted: () => void;
 }
 
-export default function Post({ profile, name }: PostProps) {
+export default function Post({ profile, name, onPosted }: PostProps) {
     const { data: session } = useSession();
-    const router = useRouter();
     const [message, setMessage] = useState("");
     const [locale, setLocale] = useState("");
     const [mood, setMood] = useState("");
@@ -50,7 +49,7 @@ export default function Post({ profile, name }: PostProps) {
         setMood("");
         setPictures([]);
         setAttachments([]);
-        router.refresh();
+        onPosted();
     }
 
     return (
